@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Git可视化教学工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            background: #1a1a2e;
+            color: #e4e4e4;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: #16213e;
+            padding: 15px 20px;
+            border-bottom: 2px solid #0f3460;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            color: #e94560;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .left-panel {
+            width: 350px;
+            background: #16213e;
+            border-right: 2px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .panel-section {
+            padding: 15px;
+            border-bottom: 1px solid #0f3460;
+        }
+
+        .panel-section h3 {
+            color: #e94560;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+        }
+
+        .file-list {
+            background: #1a1a2e;
+            border-radius: 5px;
+            padding: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .file-item {
+            padding: 5px 8px;
+            margin: 3px 0;
+            background: #0f3460;
+            border-radius: 3px;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .file-name {
+            color: #4ade80;
+        }
+
+        .file-hash {
+            color: #94a3b8;
+            font-size: 0.75rem;
+        }
+
+        .staging-item {
+            background: #f59e0b;
+            color: #1a1a2e;
+        }
+
+        .head-info {
+            background: #1a1a2e;
+            border-radius: 5px;
+            padding: 10px;
+            font-size: 0.85rem;
+        }
+
+        .head-branch {
+            color: #e94560;
+            font-weight: bold;
+        }
+
+        .head-commit {
+            color: #4ade80;
+        }
+
+        .branch-list {
+            background: #1a1a2e;
+            border-radius: 5px;
+            padding: 10px;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+
+        .branch-item {
+            padding: 5px 8px;
+            margin: 3px 0;
+            background: #7c3aed;
+            border-radius: 3px;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .branch-item.active {
+            background: #e94560;
+        }
+
+        .visualization-panel {
+            flex: 1;
+            overflow: auto;
+            position: relative;
+        }
+
+        #git-graph {
+            width: 100%;
+            height: 100%;
+            min-height: 500px;
+        }
+
+        .commit-node {
+            fill: #4ade80;
+            stroke: #22c55e;
+            stroke-width: 3;
+            transition: all 0.3s ease;
+        }
+
+        .commit-node:hover {
+            fill: #22c55e;
+            stroke: #4ade80;
+            transform: scale(1.1);
+        }
+
+        .commit-node.new {
+            animation: fadeIn 0.8s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.5);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .commit-edge {
+            stroke: #64748b;
+            stroke-width: 2;
+            fill: none;
+        }
+
+        .commit-text {
+            fill: #e4e4e4;
+            font-size: 12px;
+            font-family: 'Monaco', monospace;
+        }
+
+        .commit-hash {
+            fill: #4ade80;
+            font-size: 10px;
+        }
+
+        .branch-tag {
+            fill: #7c3aed;
+            rx: 5;
+            ry: 5;
+        }
+
+        .branch-tag-text {
+            fill: white;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .head-tag {
+            fill: #e94560;
+            rx: 5;
+            ry: 5;
+        }
+
+        .head-tag-text {
+            fill: white;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .command-section {
+            background: #16213e;
+            border-top: 2px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+            height: 250px;
+        }
+
+        .command-history {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            background: #0f0f1a;
+        }
+
+        .history-item {
+            padding: 5px 0;
+            font-size: 0.85rem;
+            border-bottom: 1px solid #1a1a2e;
+        }
+
+        .history-command {
+            color: #e94560;
+        }
+
+        .history-output {
+            color: #94a3b8;
+            margin-left: 20px;
+            white-space: pre-wrap;
+        }
+
+        .command-input-area {
+            display: flex;
+            padding: 10px;
+            background: #1a1a2e;
+        }
+
+        .prompt {
+            color: #4ade80;
+            padding: 10px;
+            background: #0f3460;
+            border-radius: 5px 0 0 5px;
+            font-weight: bold;
+        }
+
+        #command-input {
+            flex: 1;
+            padding: 10px 15px;
+            background: #16213e;
+            border: none;
+            color: #e4e4e4;
+            font-family: 'Monaco', monospace;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        #command-input::placeholder {
+            color: #64748b;
+        }
+
+        .help-btn {
+            padding: 10px 20px;
+            background: #e94560;
+            color: white;
+            border: none;
+            border-radius: 0 5px 5px 0;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .help-btn:hover {
+            background: #dc2626;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #16213e;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-content h2 {
+            color: #e94560;
+            margin-bottom: 20px;
+        }
+
+        .modal-content ul {
+            list-style: none;
+        }
+
+        .modal-content li {
+            padding: 10px 0;
+            border-bottom: 1px solid #0f3460;
+        }
+
+        .modal-content code {
+            color: #4ade80;
+            background: #1a1a2e;
+            padding: 2px 8px;
+            border-radius: 3px;
+        }
+
+        .close-modal {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .status-clean {
+            background: #4ade80;
+        }
+
+        .status-dirty {
+            background: #f59e0b;
+        }
+
+        .log-output {
+            font-family: 'Monaco', monospace;
+            white-space: pre-wrap;
+        }
+
+        .log-commit {
+            color: #f59e0b;
+        }
+
+        .log-author {
+            color: #38bdf8;
+        }
+
+        .log-date {
+            color: #94a3b8;
+        }
+
+        .log-message {
+            color: #e4e4e4;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Git 可视化教学工具</h1>
+        <div>
+            <span class="status-indicator status-clean" id="status-indicator"></span>
+            <span id="repo-status">未初始化</span>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="left-panel">
+            <div class="panel-section">
+                <h3>HEAD 指针</h3>
+                <div class="head-info" id="head-info">
+                    未初始化
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h3>分支列表</h3>
+                <div class="branch-list" id="branch-list">
+                    暂无分支
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h3>工作区文件</h3>
+                <div class="file-list" id="workspace-files">
+                    暂无文件
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h3>暂存区 (Staging)</h3>
+                <div class="file-list" id="staging-files">
+                    暂存区为空
+                </div>
+            </div>
+        </div>
+
+        <div class="visualization-panel">
+            <svg id="git-graph"></svg>
+        </div>
+    </div>
+
+    <div class="command-section">
+        <div class="command-history" id="command-history"></div>
+        <div class="command-input-area">
+            <span class="prompt">$</span>
+            <input type="text" id="command-input" placeholder="输入 Git 命令... (输入 help 查看帮助)">
+            <button class="help-btn" onclick="showHelp()">帮助</button>
+        </div>
+    </div>
+
+    <div class="modal" id="help-modal">
+        <div class="modal-content">
+            <h2>Git 命令帮助</h2>
+            <ul>
+                <li><code>git init</code> - 初始化 Git 仓库</li>
+                <li><code>git add &lt;文件名&gt; &lt;内容&gt;</code> - 添加文件到暂存区</li>
+                <li><code>git commit -m "&lt;消息&gt;"</code> - 提交暂存区内容</li>
+                <li><code>git branch &lt;分支名&gt;</code> - 创建新分支</li>
+                <li><code>git checkout &lt;分支名&gt;</code> - 切换分支</li>
+                <li><code>git checkout &lt;commit哈希&gt;</code> - 分离 HEAD</li>
+                <li><code>git merge &lt;分支名&gt;</code> - 合并分支 (仅 fast-forward)</li>
+                <li><code>git log</code> - 查看提交历史</li>
+                <li><code>clear</code> - 清空命令历史</li>
+                <li><code>reset</code> - 重置所有数据</li>
+            </ul>
+            <button class="close-modal" onclick="closeHelp()">关闭</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // SHA1 哈希函数
+        // ============================================
+        async function sha1(str) {
+            const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(str));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // ============================================
+        // IndexedDB 存储层
+        // ============================================
+        class GitDB {
+            constructor() {
+                this.dbName = 'GitVisualizerDB';
+                this.dbVersion = 1;
+                this.db = null;
+            }
+
+            async init() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open(this.dbName, this.dbVersion);
+                    
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => {
+                        this.db = request.result;
+                        resolve();
+                    };
+                    
+                    request.onupgradeneeded = (event) => {
+                        const db = event.target.result;
+                        
+                        if (!db.objectStoreNames.contains('objects')) {
+                            db.createObjectStore('objects', { keyPath: 'hash' });
+                        }
+                        
+                        if (!db.objectStoreNames.contains('refs')) {
+                            db.createObjectStore('refs', { keyPath: 'name' });
+                        }
+                        
+                        if (!db.objectStoreNames.contains('head')) {
+                            db.createObjectStore('head', { keyPath: 'id' });
+                        }
+                        
+                        if (!db.objectStoreNames.contains('workspace')) {
+                            db.createObjectStore('workspace', { keyPath: 'filename' });
+                        }
+                        
+                        if (!db.objectStoreNames.contains('staging')) {
+                            db.createObjectStore('staging', { keyPath: 'filename' });
+                        }
+                    };
+                });
+            }
+
+            async saveObject(hash, data) {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('objects', 'readwrite');
+                    const store = tx.objectStore('objects');
+                    store.put({ hash, data });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+
+            async getObject(hash) {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('objects', 'readonly');
+                    const store = tx.objectStore('objects');
+                    const request = store.get(hash);
+                    request.onsuccess = () => resolve(request.result ? request.result.data : null);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async getAllObjects() {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('objects', 'readonly');
+                    const store = tx.objectStore('objects');
+                    const request = store.getAll();
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async saveRef(name, commitHash) {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('refs', 'readwrite');
+                    const store = tx.objectStore('refs');
+                    store.put({ name, commitHash });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+
+            async getRef(name) {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('refs', 'readonly');
+                    const store = tx.objectStore('refs');
+                    const request = store.get(name);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async getAllRefs() {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('refs', 'readonly');
+                    const store = tx.objectStore('refs');
+                    const request = store.getAll();
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async deleteRef(name) {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('refs', 'readwrite');
+                    const store = tx.objectStore('refs');
+                    store.delete(name);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+
+            async saveHEAD(ref, isDetached = false, commitHash = null) {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('head', 'readwrite');
+                    const store = tx.objectStore('head');
+                    store.put({ id: 'head', ref, isDetached, commitHash });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+
+            async getHEAD() {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('head', 'readonly');
+                    const store = tx.objectStore('head');
+                    const request = store.get('head');
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async saveToWorkspace(filename, content, hash) {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('workspace', 'readwrite');
+                    const store = tx.objectStore('workspace');
+                    store.put({ filename, content, hash });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+
+            async getWorkspace() {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('workspace', 'readonly');
+                    const store = tx.objectStore('workspace');
+                    const request = store.getAll();
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async clearWorkspace() {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('workspace', 'readwrite');
+                    const store = tx.objectStore('workspace');
+                    store.clear();
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+
+            async saveToStaging(filename, content, hash) {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('staging', 'readwrite');
+                    const store = tx.objectStore('staging');
+                    store.put({ filename, content, hash });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+
+            async getStaging() {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('staging', 'readonly');
+                    const store = tx.objectStore('staging');
+                    const request = store.getAll();
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async clearStaging() {
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('staging', 'readwrite');
+                    const store = tx.objectStore('staging');
+                    store.clear();
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+
+            async resetAll() {
+                const stores = ['objects', 'refs', 'head', 'workspace', 'staging'];
+                for (const storeName of stores) {
+                    await new Promise((resolve, reject) => {
+                        const tx = this.db.transaction(storeName, 'readwrite');
+                        tx.objectStore(storeName).clear();
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => reject(tx.error);
+                    });
+                }
+            }
+        }
+
+        // ============================================
+        // Git 核心逻辑
+        // ============================================
+        class GitCore {
+            constructor() {
+                this.db = new GitDB();
+                this.initialized = false;
+            }
+
+            async init() {
+                await this.db.init();
+                const head = await this.db.getHEAD();
+                this.initialized = !!head;
+            }
+
+            async gitInit() {
+                await this.db.saveHEAD('refs/heads/master', false, null);
+                await this.db.saveRef('master', null);
+                this.initialized = true;
+                return '初始化空的 Git 仓库';
+            }
+
+            async createBlob(content) {
+                const header = `blob ${content.length}\0`;
+                const store = header + content;
+                const hash = sha1(store);
+                await this.db.saveObject(hash, { type: 'blob', content });
+                return hash;
+            }
+
+            async createTree(entries) {
+                let treeContent = '';
+                for (const entry of entries) {
+                    treeContent += `${entry.mode} ${entry.filename}\0${entry.hash}`;
+                }
+                const header = `tree ${treeContent.length}\0`;
+                const store = header + treeContent;
+                const hash = sha1(store);
+                await this.db.saveObject(hash, { type: 'tree', entries });
+                return hash;
+            }
+
+            async createCommit(treeHash, parentHashes, message) {
+                const author = `User <user@example.com>`;
+                const date = new Date().toISOString();
+                
+                let commitContent = `tree ${treeHash}\n`;
+                for (const parent of parentHashes) {
+                    commitContent += `parent ${parent}\n`;
+                }
+                commitContent += `author ${author} ${date}\n`;
+                commitContent += `committer ${author} ${date}\n`;
+                commitContent += `\n${message}\n`;
+
+                const header = `commit ${commitContent.length}\0`;
+                const store = header + commitContent;
+                const hash = sha1(store);
+                
+                await this.db.saveObject(hash, {
+                    type: 'commit',
+                    tree: treeHash,
+                    parents: parentHashes,
+                    author,
+                    date,
+                    message
+                });
+
+                return hash;
+            }
+
+            async getHEADCommit() {
+                const head = await this.db.getHEAD();
+                if (!head) return null;
+                
+                if (head.isDetached) {
+                    return head.commitHash;
+                } else {
+                    const refName = head.ref.replace('refs/heads/', '');
+                    const ref = await this.db.getRef(refName);
+                    return ref ? ref.commitHash : null;
+                }
+            }
+
+            async updateHEADCommit(commitHash) {
+                const head = await this.db.getHEAD();
+                if (head.isDetached) {
+                    await this.db.saveHEAD(null, true, commitHash);
+                } else {
+                    const refName = head.ref.replace('refs/heads/', '');
+                    await this.db.saveRef(refName, commitHash);
+                }
+            }
+
+            async gitAdd(filename, content) {
+                if (!filename || !content) {
+                    throw new Error('用法: git add <文件名> <内容>');
+                }
+                const hash = await this.createBlob(content);
+                await this.db.saveToWorkspace(filename, content, hash);
+                await this.db.saveToStaging(filename, content, hash);
+                return `添加文件 '${filename}' 到暂存区 (${hash.substring(0, 7)})`;
+            }
+
+            async gitCommit(message) {
+                if (!message) {
+                    throw new Error('用法: git commit -m "<消息>"');
+                }
+
+                const staging = await this.db.getStaging();
+                if (staging.length === 0) {
+                    throw new Error('暂存区为空，没有可提交的内容');
+                }
+
+                const treeEntries = staging.map(file => ({
+                    mode: '100644',
+                    filename: file.filename,
+                    hash: file.hash
+                }));
+                
+                const treeHash = await this.createTree(treeEntries);
+                
+                const parentCommit = await this.getHEADCommit();
+                const parentHashes = parentCommit ? [parentCommit] : [];
+                
+                const commitHash = await this.createCommit(treeHash, parentHashes, message);
+                
+                await this.updateHEADCommit(commitHash);
+                await this.db.clearStaging();
+
+                return `[提交 ${commitHash.substring(0, 7)}] ${message}`;
+            }
+
+            async gitBranch(name) {
+                if (!name) {
+                    throw new Error('用法: git branch <分支名>');
+                }
+
+                const headCommit = await this.getHEADCommit();
+                if (!headCommit) {
+                    throw new Error('当前没有提交，无法创建分支');
+                }
+
+                await this.db.saveRef(name, headCommit);
+                return `创建分支 ${name} (${headCommit.substring(0, 7)})`;
+            }
+
+            async gitCheckout(target) {
+                if (!target) {
+                    throw new Error('用法: git checkout <分支名> 或 git checkout <commit哈希>');
+                }
+
+                const ref = await this.db.getRef(target);
+                if (ref) {
+                    await this.db.saveHEAD(`refs/heads/${target}`, false, null);
+                    return `切换到分支 '${target}'`;
+                }
+
+                const commit = await this.db.getObject(target);
+                if (commit && commit.type === 'commit') {
+                    await this.db.saveHEAD(null, true, target);
+                    return `切换到分离 HEAD 状态 (${target.substring(0, 7)})`;
+                }
+
+                throw new Error(`不存在的分支或提交: ${target}`);
+            }
+
+            async gitMerge(branchName) {
+                if (!branchName) {
+                    throw new Error('用法: git merge <分支名>');
+                }
+
+                const targetRef = await this.db.getRef(branchName);
+                if (!targetRef) {
+                    throw new Error(`分支 '${branchName}' 不存在`);
+                }
+
+                const currentCommit = await this.getHEADCommit();
+                const targetCommit = targetRef.commitHash;
+
+                if (currentCommit === targetCommit) {
+                    return '已经是最新的，无需合并';
+                }
+
+                const isFastForward = await this.isAncestor(currentCommit, targetCommit);
+                
+                if (isFastForward) {
+                    await this.updateHEADCommit(targetCommit);
+                    return `Fast-forward 合并到 ${branchName} (${targetCommit.substring(0, 7)})`;
+                } else {
+                    throw new Error('仅支持 fast-forward 合并，无法执行此合并');
+                }
+            }
+
+            async isAncestor(ancestorHash, commitHash) {
+                if (ancestorHash === commitHash) return true;
+                
+                const ancestors = new Set();
+                const queue = [commitHash];
+                
+                while (queue.length > 0) {
+                    const current = queue.shift();
+                    if (ancestors.has(current)) continue;
+                    ancestors.add(current);
+                    
+                    const commit = await this.db.getObject(current);
+                    if (!commit || commit.type !== 'commit') continue;
+                    
+                    if (commit.parents.includes(ancestorHash)) return true;
+                    
+                    for (const parent of commit.parents) {
+                        if (!ancestors.has(parent)) {
+                            queue.push(parent);
+                        }
+                    }
+                }
+                
+                return false;
+            }
+
+            async gitLog() {
+                const commits = [];
+                let current = await this.getHEADCommit();
+                const visited = new Set();
+
+                while (current && !visited.has(current)) {
+                    visited.add(current);
+                    const commit = await this.db.getObject(current);
+                    if (!commit || commit.type !== 'commit') break;
+                    
+                    commits.push({ hash: current, ...commit });
+                    
+                    if (commit.parents.length > 0) {
+                        current = commit.parents[0];
+                    } else {
+                        break;
+                    }
+                }
+
+                return commits;
+            }
+
+            async getAllCommits() {
+                const objects = await this.db.getAllObjects();
+                return objects.filter(obj => obj.data.type === 'commit');
+            }
+
+            async getBranches() {
+                return await this.db.getAllRefs();
+            }
+
+            async getCurrentHEAD() {
+                return await this.db.getHEAD();
+            }
+
+            async getWorkspaceFiles() {
+                return await this.db.getWorkspace();
+            }
+
+            async getStagingFiles() {
+                return await this.db.getStaging();
+            }
+
+            async reset() {
+                await this.db.resetAll();
+                this.initialized = false;
+            }
+        }
+
+        // ============================================
+        // SVG 可视化
+        // ============================================
+        class GitVisualizer {
+            constructor(git) {
+                this.git = git;
+                this.svg = document.getElementById('git-graph');
+                this.newCommits = new Set();
+            }
+
+            markNewCommit(hash) {
+                this.newCommits.add(hash);
+            }
+
+            clearNewCommits() {
+                setTimeout(() => {
+                    this.newCommits.clear();
+                }, 1000);
+            }
+
+            async render() {
+                if (!this.git.initialized) {
+                    this.svg.innerHTML = `
+                        <text x="50%" y="50%" text-anchor="middle" fill="#64748b" font-size="20">
+                            仓库未初始化，请执行 git init
+                        </text>
+                    `;
+                    return;
+                }
+
+                const commits = await this.git.getAllCommits();
+                const branches = await this.git.getBranches();
+                const head = await this.git.getCurrentHEAD();
+
+                if (commits.length === 0) {
+                    this.svg.innerHTML = `
+                        <text x="50%" y="50%" text-anchor="middle" fill="#64748b" font-size="20">
+                            暂无提交
+                        </text>
+                    `;
+                    return;
+                }
+
+                const layers = this.buildLayers(commits);
+                const positions = this.calculatePositions(layers, commits, branches);
+
+                this.drawGraph(commits, positions, branches, head);
+                this.clearNewCommits();
+            }
+
+            buildLayers(commits) {
+
+                const timeGroups = new Map();
+                for (const commit of commits) {
+                    const date = new Date(commit.data.date);
+                    const timeKey = date.getTime();
+                    if (!timeGroups.has(timeKey)) {
+                        timeGroups.set(timeKey, []);
+                    }
+                    timeGroups.get(timeKey).push(commit.hash);
+                }
+
+                const sortedTimes = Array.from(timeGroups.keys()).sort((a, b) => a - b);
+                return sortedTimes.map(time => timeGroups.get(time));
+            }
+
+            calculatePositions(layers, commits, branches) {
+                const positions = new Map();
+                const commitMap = new Map();
+                commits.forEach(c => commitMap.set(c.hash, c.data));
+
+                const branchIndices = new Map();
+                branches.forEach((b, i) => branchIndices.set(b.name, i));
+
+                const commitBranchMap = new Map();
+                for (const commit of commits) {
+                    for (const branch of branches) {
+                        if (commit.hash === branch.commitHash || 
+                            this.isCommitOnBranch(commit.hash, branch.commitHash, commitMap)) {
+                            commitBranchMap.set(commit.hash, branch.name);
+                            break;
+                        }
+                    }
+                }
+
+                const nodeWidth = 180;
+                const nodeHeight = 100;
+                const startX = 80;
+                const startY = 60;
+
+                for (let y = 0; y < layers.length; y++) {
+                    const layer = layers[y];
+                    
+                    const layerWithBranches = layer.map(hash => ({
+                        hash,
+                        branchIndex: branchIndices.get(commitBranchMap.get(hash)) || 0
+                    }));
+                    
+                    layerWithBranches.sort((a, b) => a.branchIndex - b.branchIndex);
+
+                    for (let x = 0; x < layerWithBranches.length; x++) {
+                        positions.set(layerWithBranches[x].hash, {
+                            x: startX + x * nodeWidth,
+                            y: startY + y * nodeHeight
+                        });
+                    }
+                }
+
+                return positions;
+            }
+
+            isCommitOnBranch(commitHash, branchHeadHash, commitMap) {
+                if (branchHeadHash === null) return false;
+                
+                const visited = new Set();
+                const queue = [branchHeadHash];
+                
+                while (queue.length > 0) {
+                    const current = queue.shift();
+                    if (visited.has(current)) continue;
+                    visited.add(current);
+                    
+                    if (current === commitHash) return true;
+                    
+                    const commit = commitMap.get(current);
+                    if (!commit) continue;
+                    
+                    for (const parent of commit.parents) {
+                        if (!visited.has(parent)) {
+                            queue.push(parent);
+                        }
+                    }
+                }
+                
+                return false;
+            }
+
+            drawGraph(commits, positions, branches, head) {
+                const width = Math.max(800, ...Array.from(positions.values()).map(p => p.x)) + 100;
+                const height = Math.max(500, ...Array.from(positions.values()).map(p => p.y)) + 100;
+
+                this.svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+                let html = '';
+
+                const commitMap = new Map();
+                commits.forEach(c => commitMap.set(c.hash, c.data));
+
+                for (const [hash, pos] of positions) {
+                    const commit = commitMap.get(hash);
+                    for (const parent of commit.parents) {
+                        const parentPos = positions.get(parent);
+                        if (parentPos) {
+                            const path = this.calculateEdgePath(pos, parentPos);
+                            html += `<path class="commit-edge" d="${path}"/>`;
+                        }
+                    }
+                }
+
+                for (const [hash, pos] of positions) {
+                    const commit = commitMap.get(hash);
+                    const isNew = this.newCommits.has(hash);
+                    
+                    html += `
+                        <g transform="translate(${pos.x}, ${pos.y})">
+                            <circle class="commit-node ${isNew ? 'new' : ''}" cx="0" cy="0" r="20"/>
+                            <text class="commit-hash" x="0" y="35" text-anchor="middle">
+                                ${hash.substring(0, 7)}
+                            </text>
+                            <text class="commit-text" x="0" y="-30" text-anchor="middle">
+                                ${commit.message.substring(0, 20)}${commit.message.length > 20 ? '...' : ''}
+                            </text>
+                        </g>
+                    `;
+                }
+
+                const branchOffsets = new Map();
+                branches.forEach(b => {
+                    if (b.commitHash) {
+                        const pos = positions.get(b.commitHash);
+                        if (pos) {
+                            const offset = (branchOffsets.get(b.commitHash) || 0) + 1;
+                            branchOffsets.set(b.commitHash, offset);
+                            
+                            const x = pos.x - 30 + (offset - 1) * 60;
+                            const y = pos.y - 55;
+                            
+                            html += `
+                                <g>
+                                    <rect class="branch-tag" x="${x}" y="${y}" width="60" height="20"/>
+                                    <text class="branch-tag-text" x="${x + 30}" y="${y + 14}" text-anchor="middle">
+                                        ${b.name}
+                                    </text>
+                                </g>
+                            `;
+                        }
+                    }
+                });
+
+                let headCommit = null;
+                if (head.isDetached) {
+                    headCommit = head.commitHash;
+                } else {
+                    const refName = head.ref.replace('refs/heads/', '');
+                    const ref = branches.find(b => b.name === refName);
+                    if (ref) headCommit = ref.commitHash;
+                }
+
+                if (headCommit && positions.has(headCommit)) {
+                    const pos = positions.get(headCommit);
+                    html += `
+                        <g>
+                            <rect class="head-tag" x="${pos.x - 25}" y="${pos.y - 80}" width="50" height="20"/>
+                            <text class="head-tag-text" x="${pos.x}" y="${pos.y - 66}" text-anchor="middle">
+                                HEAD
+                            </text>
+                        </g>
+                    `;
+                }
+
+                this.svg.innerHTML = html;
+            }
+
+            calculateEdgePath(from, to) {
+                const dx = to.x - from.x;
+                const dy = to.y - from.y;
+                
+                if (Math.abs(dx) < 10) {
+                    return `M ${from.x} ${from.y - 20} L ${to.x} ${to.y + 20}`;
+                }
+                
+                const midY = (from.y + to.y) / 2;
+                return `M ${from.x} ${from.y - 20} 
+                        C ${from.x} ${from.y - 50}, 
+                          ${to.x} ${to.y + 50}, 
+                          ${to.x} ${to.y + 20}`;
+            }
+        }
+
+        // ============================================
+        // UI 更新
+        // ============================================
+        class GitUI {
+            constructor(git, visualizer) {
+                this.git = git;
+                this.visualizer = visualizer;
+            }
+
+            async update() {
+                await this.updateHEADInfo();
+                await this.updateBranchList();
+                await this.updateWorkspace();
+                await this.updateStaging();
+                await this.visualizer.render();
+                this.updateStatus();
+            }
+
+            async updateHEADInfo() {
+                const elem = document.getElementById('head-info');
+                
+                if (!this.git.initialized) {
+                    elem.textContent = '未初始化';
+                    return;
+                }
+
+                const head = await this.git.getCurrentHEAD();
+                const commit = await this.git.getHEADCommit();
+
+                if (head.isDetached) {
+                    elem.innerHTML = `
+                        <span style="color:#e94560">分离 HEAD 状态</span><br>
+                        <span class="head-commit">提交: ${commit ? commit.substring(0, 7) : 'none'}</span>
+                    `;
+                } else {
+                    const branchName = head.ref.replace('refs/heads/', '');
+                    elem.innerHTML = `
+                        <span class="head-branch">分支: ${branchName}</span><br>
+                        <span class="head-commit">提交: ${commit ? commit.substring(0, 7) : 'none'}</span>
+                    `;
+                }
+            }
+
+            async updateBranchList() {
+                const elem = document.getElementById('branch-list');
+                
+                if (!this.git.initialized) {
+                    elem.textContent = '暂无分支';
+                    return;
+                }
+
+                const branches = await this.git.getBranches();
+                const head = await this.git.getCurrentHEAD();
+                const currentBranch = head.isDetached ? null : head.ref.replace('refs/heads/', '');
+
+                if (branches.length === 0) {
+                    elem.textContent = '暂无分支';
+                    return;
+                }
+
+                elem.innerHTML = branches.map(b => `
+                    <div class="branch-item ${b.name === currentBranch ? 'active' : ''}">
+                        <span>${b.name}</span>
+                        <span>${b.commitHash ? b.commitHash.substring(0, 7) : 'empty'}</span>
+                    </div>
+                `).join('');
+            }
+
+            async updateWorkspace() {
+                const elem = document.getElementById('workspace-files');
+                const files = await this.git.getWorkspaceFiles();
+
+                if (files.length === 0) {
+                    elem.textContent = '暂无文件';
+                    return;
+                }
+
+                elem.innerHTML = files.map(f => `
+                    <div class="file-item">
+                        <span class="file-name">${f.filename}</span>
+                        <span class="file-hash">${f.hash.substring(0, 7)}</span>
+                    </div>
+                `).join('');
+            }
+
+            async updateStaging() {
+                const elem = document.getElementById('staging-files');
+                const files = await this.git.getStagingFiles();
+
+                if (files.length === 0) {
+                    elem.textContent = '暂存区为空';
+                    return;
+                }
+
+                elem.innerHTML = files.map(f => `
+                    <div class="file-item staging-item">
+                        <span>${f.filename}</span>
+                        <span>${f.hash.substring(0, 7)}</span>
+                    </div>
+                `).join('');
+            }
+
+            updateStatus() {
+                const indicator = document.getElementById('status-indicator');
+                const status = document.getElementById('repo-status');
+
+                if (!this.git.initialized) {
+                    indicator.className = 'status-indicator';
+                    status.textContent = '未初始化';
+                } else {
+                    indicator.className = 'status-indicator status-clean';
+                    status.textContent = '仓库已就绪';
+                }
+            }
+
+            addCommandToHistory(command, output, isError = false) {
+                const history = document.getElementById('command-history');
+                const item = document.createElement('div');
+                item.className = 'history-item';
+                item.innerHTML = `
+                    <div class="history-command">$ ${command}</div>
+                    <div class="history-output" style="color: ${isError ? '#ef4444' : '#94a3b8'}">${output}</div>
+                `;
+                history.appendChild(item);
+                history.scrollTop = history.scrollHeight;
+            }
+
+            clearHistory() {
+                document.getElementById('command-history').innerHTML = '';
+            }
+
+            formatLogOutput(commits) {
+                if (commits.length === 0) {
+                    return '暂无提交';
+                }
+
+                return commits.map(c => `
+<span class="log-commit">commit ${c.hash}</span>
+<span class="log-author">Author: ${c.author}</span>
+<span class="log-date">Date:   ${new Date(c.date).toLocaleString()}</span>
+
+    <span class="log-message">${c.message}</span>
+                `).join('\n\n');
+            }
+        }
+
+        // ============================================
+        // 命令解析器
+        // ============================================
+        class CommandParser {
+            constructor(git, ui) {
+                this.git = git;
+                this.ui = ui;
+            }
+
+            async parse(command) {
+                const trimmed = command.trim();
+                if (!trimmed) return null;
+
+                const parts = this.parseCommand(trimmed);
+                
+                try {
+                    return await this.execute(parts);
+                } catch (error) {
+                    throw new Error(error.message);
+                }
+            }
+
+            parseCommand(command) {
+                const parts = [];
+                let current = '';
+                let inQuotes = false;
+                let quoteChar = '';
+
+                for (let i = 0; i < command.length; i++) {
+                    const char = command[i];
+                    
+                    if ((char === '"' || char === "'") && (i === 0 || command[i - 1] !== '\\')) {
+                        if (inQuotes && char === quoteChar) {
+                            inQuotes = false;
+                            quoteChar = '';
+                        } else if (!inQuotes) {
+                            inQuotes = true;
+                            quoteChar = char;
+                        } else {
+                            current += char;
+                        }
+                    } else if (char === ' ' && !inQuotes) {
+                        if (current) {
+                            parts.push(current);
+                            current = '';
+                        }
+                    } else {
+                        current += char;
+                    }
+                }
+                
+                if (current) {
+                    parts.push(current);
+                }
+
+                return parts;
+            }
+
+            async execute(parts) {
+                if (parts[0] === 'clear') {
+                    this.ui.clearHistory();
+                    return '已清空命令历史';
+                }
+
+                if (parts[0] === 'reset') {
+                    await this.git.reset();
+                    this.ui.clearHistory();
+                    return '已重置所有数据';
+                }
+
+                if (parts[0] !== 'git') {
+                    throw new Error('未知命令，请输入 "help" 查看帮助');
+                }
+
+                switch (parts[1]) {
+                    case 'init':
+                        return await this.git.gitInit();
+
+                    case 'add': {
+                        const filename = parts[2];
+                        const content = parts.slice(3).join(' ');
+                        return await this.git.gitAdd(filename, content);
+                    }
+
+                    case 'commit': {
+                        if (parts[2] !== '-m') {
+                            throw new Error('用法: git commit -m "<消息>"');
+                        }
+                        const result = await this.git.gitCommit(parts[3]);
+                        const newCommit = await this.git.getHEADCommit();
+                        this.git.visualizer.markNewCommit(newCommit);
+                        return result;
+                    }
+
+                    case 'branch':
+                        return await this.git.gitBranch(parts[2]);
+
+                    case 'checkout':
+                        return await this.git.gitCheckout(parts[2]);
+
+                    case 'merge':
+                        return await this.git.gitMerge(parts[2]);
+
+                    case 'log': {
+                        const commits = await this.git.gitLog();
+                        return this.ui.formatLogOutput(commits);
+                    }
+
+                    case 'help':
+                        showHelp();
+                        return '已显示帮助';
+
+                    default:
+                        throw new Error(`未知 git 命令: ${parts[1]}`);
+                }
+            }
+        }
+
+        // ============================================
+        // 主程序
+        // ============================================
+        let git, ui, parser;
+
+        async function init() {
+            git = new GitCore();
+            await git.init();
+            
+            const visualizer = new GitVisualizer(git);
+            git.visualizer = visualizer;
+            
+            ui = new GitUI(git, visualizer);
+            parser = new CommandParser(git, ui);
+
+            await ui.update();
+            setupEventListeners();
+        }
+
+        function setupEventListeners() {
+            const input = document.getElementById('command-input');
+            
+            input.addEventListener('keypress', async (e) => {
+                if (e.key === 'Enter') {
+                    const command = input.value;
+                    input.value = '';
+
+                    try {
+                        const output = await parser.parse(command);
+                        if (output !== null) {
+                            ui.addCommandToHistory(command, output);
+                        }
+                    } catch (error) {
+                        ui.addCommandToHistory(command, error.message, true);
+                    }
+
+                    await ui.update();
+                }
+            });
+        }
+
+        function showHelp() {
+            document.getElementById('help-modal').classList.add('active');
+        }
+
+        function closeHelp() {
+            document.getElementById('help-modal').classList.remove('active');
+        }
+
+        document.getElementById('help-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'help-modal') {
+                closeHelp();
+            }
+        });
+
+        init();
+    </script>
+</body>
+</html>
